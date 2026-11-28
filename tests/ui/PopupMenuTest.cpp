@@ -200,6 +200,39 @@ TEST_CASE("PopupMenu flips above point when it overflows the bottom", "[ui]") {
     REQUIRE(list->y() + list->height() == 800);
 }
 
+TEST_CASE("PopupMenu takes a selection while it's open", "[ui]") {
+    Frame root;
+    root.setBounds(0, 0, 400, 400);
+
+    int selections = 0;
+    PopupMenu menu;
+    menu.addOption(1, "Option");
+    menu.onSelection() += [&selections](int) { ++selections; };
+    menu.show(&root);
+
+    auto frame = dynamic_cast<PopupMenuFrame*>(root.children().back());
+    REQUIRE(frame != nullptr);
+    frame->optionSelected(menu.options()[0], nullptr);
+    REQUIRE(selections == 1);
+}
+
+TEST_CASE("PopupMenu ignores selections once it has lost focus and is closing", "[ui]") {
+    Frame root;
+    root.setBounds(0, 0, 400, 400);
+
+    int selections = 0;
+    PopupMenu menu;
+    menu.addOption(1, "Option");
+    menu.onSelection() += [&selections](int) { ++selections; };
+    menu.show(&root);
+
+    auto frame = dynamic_cast<PopupMenuFrame*>(root.children().back());
+    REQUIRE(frame != nullptr);
+    frame->focusChanged(false, false);
+    frame->optionSelected(menu.options()[0], nullptr);
+    REQUIRE(selections == 0);
+}
+
 TEST_CASE("PopupMenu native menu bar", "[ui]") {
     PopupMenu menu("File");
     menu.addOption(1, "New");

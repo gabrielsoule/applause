@@ -400,7 +400,7 @@ void PopupMenuFrame::timerCallback() {
 }
 
 void PopupMenuFrame::optionSelected(const PopupMenu& option, PopupList* list) {
-    if (done_) return;
+    if (done_ || !opacity_animation_.isTargeting()) return;
 
     if (isVisible()) {
         option.onSelection().callback(option.id());
