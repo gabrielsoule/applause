@@ -83,6 +83,7 @@ public:
         Renderer::instance().checkInitialization();
         APPLAUSE_ASSERT(swapChainSupported());
         composite_layer_.pairToWindow(window_handle, width, height, transparent);
+        layers_[1]->setClearsInvalidRects(transparent);
         setDimensions(width, height);
     }
 

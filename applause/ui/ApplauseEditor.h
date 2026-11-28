@@ -53,6 +53,8 @@ public:
     void setFixedAspectRatio(bool fixed) override;
     bool isFixedAspectRatio() const override;
     float getAspectRatio() const override;
+    // Fills the window with an opaque background. An override must also paint every pixel with an opaque color: the
+    // window isn't cleared between redraws, so anything translucent drawn over an unpainted area builds up.
     void draw(applause::Canvas& canvas) override;
     void* getNativeHandle() override;
 
