@@ -64,6 +64,12 @@ void Frame::setOnTop(bool on_top) {
     redraw();
 }
 
+void Frame::setOpaque(bool opaque) {
+    opaque_ = opaque;
+    region_.setOpaque(opaque);
+    redraw();
+}
+
 void Frame::addChild(Frame* child, bool make_visible) {
     APPLAUSE_ASSERT(child && child != this);
     if (child == nullptr) return;
