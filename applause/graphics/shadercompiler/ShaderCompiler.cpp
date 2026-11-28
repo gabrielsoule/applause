@@ -177,14 +177,13 @@ bool buildPrelude(const Options& options, const std::vector<Varying>& varyings, 
                   const std::vector<std::string>& outputs, std::string& prelude, std::string& error) {
     std::stringstream stream;
     stream << "#extension GL_GOOGLE_include_directive : require\n";
-    stream << "#define BGFX_SHADER_LANGUAGE_GLSL 450\n";
     stream << "#define APPLAUSE_SHADER_LANGUAGE_GLSL 450\n";
     if (options.stage == ShaderStage::Vertex)
-        stream << "#define BGFX_SHADER_TYPE_VERTEX 1\n";
+        stream << "#define APPLAUSE_SHADER_TYPE_VERTEX 1\n";
     else if (options.stage == ShaderStage::Fragment)
-        stream << "#define BGFX_SHADER_TYPE_FRAGMENT 1\n";
+        stream << "#define APPLAUSE_SHADER_TYPE_FRAGMENT 1\n";
     else
-        stream << "#define BGFX_SHADER_TYPE_COMPUTE 1\n";
+        stream << "#define APPLAUSE_SHADER_TYPE_COMPUTE 1\n";
 
     for (const std::string& define : options.defines) {
         size_t equals = define.find('=');
@@ -247,8 +246,8 @@ bool buildPrelude(const Options& options, const std::vector<Varying>& varyings, 
             stream << "layout(location = " << varying->location << ") " << varying->interpolation << "in "
                    << varying->type << " " << name << ";\n";
         }
-        stream << "layout(location = 0) out vec4 bgfx_FragColor;\n";
-        stream << "#define gl_FragColor bgfx_FragColor\n";
+        stream << "layout(location = 0) out vec4 applause_FragColor;\n";
+        stream << "#define gl_FragColor applause_FragColor\n";
     }
 
     prelude = stream.str();
@@ -275,7 +274,7 @@ public:
 
 private:
     IncludeResult* find(const char* header_name, const char* includer_name, bool local) {
-        static constexpr char kComputeInclude[] = "bgfx_compute.sh";
+        static constexpr char kComputeInclude[] = "compute_include.sh";
         static constexpr char kComputeSource[] =
             "vec2 vec2_splat(float _x) { return vec2(_x, _x); }\n"
             "vec3 vec3_splat(float _x) { return vec3(_x, _x, _x); }\n"
