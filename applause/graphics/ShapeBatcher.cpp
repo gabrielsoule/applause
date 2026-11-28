@@ -127,6 +127,13 @@ void setUniformDimensions(int width, int height) {
 void setAlphaClamp(const Layer& layer) {
     bool hdr = layer.frameBufferFormat() == static_cast<int>(gpu::TextureFormat::RGBA16F);
     setUniform<Uniforms::kAlphaClamp>(hdr ? 0.0f : 1.0f);
+    setDither(layer);
+}
+
+void setDither(const Layer& layer) {
+    static constexpr float kDitherLevels = 255.0f;
+    bool hdr = layer.frameBufferFormat() == static_cast<int>(gpu::TextureFormat::RGBA16F);
+    setUniform<Uniforms::kDither>(layer.dithering() && !hdr ? kDitherLevels : 0.0f);
 }
 
 inline void setColorMult(const Layer& layer) {
@@ -724,6 +731,7 @@ void submitSampleRegions(const BatchVector<SampleRegion>& batches, BlendMode ble
     setTexture<Uniforms::kTexture>(0, gpu::getTexture(source_layer->frameBuffer()));
     setUniformDimensions(layer.width(), layer.height());
     setOriginFlipUniform(layer.bottomLeftOrigin());
+    setDither(layer);
     submitBlended(blend_mode, submit_pass,
                   ProgramCache::programHandle(SampleRegion::vertexShader(), SampleRegion::fragmentShader()));
 }
