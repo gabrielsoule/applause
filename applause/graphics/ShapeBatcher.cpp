@@ -647,10 +647,48 @@ void submitText(const BatchVector<TextBlock>& batches, BlendMode blend_mode, con
     chunker.finish(submit);
 }
 
-void submitShader(const BatchVector<ShaderWrapper>& batches, const Layer& layer, int submit_pass) {
-    auto quads = setupQuads(batches);
+static QuadVertices<ShapeVertex> setupShaderQuads(const BatchVector<ShaderDataWrapper>& batches) {
+    QuadVertices<ShapeVertex> results;
+    for (const auto& batch : batches) {
+        for (const ShaderDataWrapper& shape : *batch.shapes)
+            results.num_shapes +=
+                numShapePieces(shape, batch.x, batch.y, *batch.invalid_rects) * std::max(shape.num_quads, 1);
+    }
+    if (results.num_shapes == 0) return results;
+
+    results.vertices = initQuadVertices<ShapeVertex>(results.num_shapes);
+    if (results.vertices == nullptr) return results;
+
+    ShapeVertex* vertices = results.vertices;
+    forEachShapePiece(batches, [&](const auto& batch, const ShaderDataWrapper& shape, const ClampBounds& clamp) {
+        ShapeVertex* first = vertices;
+        setQuadPositions(first, shape, clamp, batch.x, batch.y);
+        shape.setVertexData(first);
+        if (shape.num_quads) {
+            for (int i = 1; i < kVerticesPerQuad; ++i) {
+                first[i].x = first[0].x;
+                first[i].y = first[0].y;
+            }
+        }
+
+        for (int quad = 0; quad < std::max(shape.num_quads, 1); ++quad, vertices += kVerticesPerQuad) {
+            if (quad) std::copy_n(first, kVerticesPerQuad, vertices);
+            for (int i = 0; i < kVerticesPerQuad; ++i) vertices[i].quad = quad;
+        }
+        results.radial_gradient = shape.radialGradient();
+        return true;
+    });
+
+    APPLAUSE_ASSERT(vertices == results.vertices + results.num_shapes * kVerticesPerQuad);
+    return results;
+}
+
+template <typename T>
+static void submitShaderQuads(const BatchVector<T>& batches, const QuadVertices<ShapeVertex>& quads, const Layer& layer,
+                              int submit_pass, ImageAtlas* data_atlas) {
     if (quads.vertices == nullptr) return;
 
+    if (data_atlas) setImageAtlasUniform(data_atlas);
     Shader* shader = batches[0].shapes->front().shader;
     setUniform<Uniforms::kRadialGradient>(quads.radial_gradient ? 1.0f : 0.0f);
     setTimeUniform(layer.time());
@@ -660,6 +698,16 @@ void submitShader(const BatchVector<ShaderWrapper>& batches, const Layer& layer,
     setOriginFlipUniform(layer.bottomLeftOrigin());
     submitBlended(shader->state(), submit_pass,
                   ProgramCache::programHandle(shader->vertexShader(), shader->fragmentShader()));
+}
+
+void submitShader(const BatchVector<ShaderWrapper>& batches, const Layer& layer, int submit_pass) {
+    submitShaderQuads(batches, setupQuads(batches), layer, submit_pass, nullptr);
+}
+
+void submitShader(const BatchVector<ShaderDataWrapper>& batches, const Layer& layer, int submit_pass) {
+    if (!batches.empty() && !batches[0].shapes->empty())
+        submitShaderQuads(batches, setupShaderQuads(batches), layer, submit_pass,
+                          batches[0].shapes->front().data_atlas);
 }
 
 void submitSampleRegions(const BatchVector<SampleRegion>& batches, BlendMode blend_mode, const Layer& layer,

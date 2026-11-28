@@ -146,6 +146,7 @@ void setPathDataUniform(const BatchVector<PathFillWrapper>& batches);
 
 void submitText(const BatchVector<TextBlock>& batches, BlendMode blend_mode, const Layer& layer, int submit_pass);
 void submitShader(const BatchVector<ShaderWrapper>& batches, const Layer& layer, int submit_pass);
+void submitShader(const BatchVector<ShaderDataWrapper>& batches, const Layer& layer, int submit_pass);
 void submitSampleRegions(const BatchVector<SampleRegion>& batches, BlendMode blend_mode, const Layer& layer,
                          int submit_pass);
 
@@ -254,6 +255,12 @@ inline void submitShapes<HeatMapWrapper>(const BatchVector<HeatMapWrapper>& batc
 template <>
 inline void submitShapes<ShaderWrapper>(const BatchVector<ShaderWrapper>& batches, BlendMode state, Layer& layer,
                                         int submit_pass) {
+    submitShader(batches, layer, submit_pass);
+}
+
+template <>
+inline void submitShapes<ShaderDataWrapper>(const BatchVector<ShaderDataWrapper>& batches, BlendMode state,
+                                            Layer& layer, int submit_pass) {
     submitShader(batches, layer, submit_pass);
 }
 
