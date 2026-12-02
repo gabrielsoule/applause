@@ -11,9 +11,9 @@ namespace applause {
 /**
  * @brief Allows the plugin to tell the host how many samples of latency the plugin adds to the device chain.
  *
- * setLatency() should, ideally, be called during the plugin's activate(). Otherwise, it may be called
- * from the main thread at any time. If it is called after activate(), the plugin must request a restart from the host
- * via host->request_restart() for the new latency value to take effect.
+ * setLatency() should, ideally, be called during the plugin's activate().
+ *
+ * CLAP forbids calling setLatency() after activate(). If this is done, a restart will be requested from the host.
  */
 class LatencyExtension : public IExtension {
 public:
