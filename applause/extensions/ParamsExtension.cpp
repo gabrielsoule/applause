@@ -195,6 +195,7 @@ bool ParamsExtension::clap_params_get_info(const clap_plugin_t* plugin, uint32_t
         if (info.stepped) param_info->flags |= CLAP_PARAM_IS_STEPPED;
         if (info.isEnumerated()) param_info->flags |= CLAP_PARAM_IS_ENUM;
         if (info.hidden) param_info->flags |= CLAP_PARAM_IS_HIDDEN;
+        if (info.bypass) param_info->flags |= CLAP_PARAM_IS_BYPASS;
 
         // All parameters are automatable by default
         param_info->flags |= CLAP_PARAM_IS_AUTOMATABLE;
@@ -385,10 +386,11 @@ ParamInfo ParamsExtension::makeInfo(const ParamConfig& config) {
     info.unit = config.unit;
     info.minValue = min_value;
     info.maxValue = max_value;
-    info.stepped = config.is_stepped || !config.choices.empty();
+    info.stepped = config.is_stepped || config.is_bypass || !config.choices.empty();
     info.defaultValue = coerceValue(config.default_value, info);
     info.internal = config.is_internal;
     info.hidden = config.is_hidden;
+    info.bypass = config.is_bypass;
     info.scaling_ = config.choices.empty() ? config.scaling : ValueScaling::linear();
     info.polyphonic = config.is_polyphonic;
     info.modDestination = config.is_mod_destination;
@@ -456,6 +458,13 @@ void ParamsExtension::registerParam(const ParamConfig& config) {
            "Too many parameters registered! Allocate more through the ParamsExtension constructor.");
 
     ParamInfo info = makeInfo(config);
+    if (info.bypass) {
+        if (info.internal || info.minValue != 0.0f || info.maxValue != 1.0f)
+            throw std::invalid_argument("Bypass parameter '" + config.string_id +
+                                        "' must be visible to the host and range from 0 to 1");
+        if (std::ranges::any_of(getAllParameters().subspan(dynamic_count_), &ParamInfo::bypass))
+            throw std::invalid_argument("'" + config.string_id + "' can't be a second bypass parameter");
+    }
     info.clapId = uniqueClapId(config.module.empty() ? config.string_id : config.module + "/" + config.string_id);
 
     const uint32_t index = param_count_++;

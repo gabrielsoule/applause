@@ -41,6 +41,9 @@ struct ParamConfig {
     bool is_stepped = false;     /// Whether parameter uses discrete integer values
     bool is_internal = false;    /// Whether parameter is internal (not exposed to DAW)
     bool is_hidden = false;      /// Whether parameter is hidden from host UI (still enumerated, but flagged CLAP_PARAM_IS_HIDDEN)
+    bool is_bypass = false;      /// Whether parameter is the plugin's bypass switch, which the host may call if the user
+                                 /// bypasses the plugin via the host's UI.
+                                 /// is_stepped must be true, and range must be 0 to 1. The bypass parameter is unique.
     bool is_polyphonic = false;  /// Whether parameter can/should be polyphonically modulated by a modulation system.
                                  ///   for example: osc tuning in a synth would be poly, but master out gain might not
     bool is_mod_destination = true;  /// Whether a modulation system (e.g. ModMatrix) may target this parameter.
@@ -145,6 +148,13 @@ public:
      * automatable", so don't use it on parameters that must stay automatable.
      */
     bool hidden = false;
+
+    /**
+     * If true, this is the plugin's bypass switch: 0 processes and 1 bypasses. The host's bypass button sets this
+     * parameter and the host keeps calling process(), so the plugin applies the bypass itself. That lets it keep
+     * reporting the same latency and let its tail ring out.
+     */
+    bool bypass = false;
 
     /**
      * If true, the parameter represents discrete integer values only.

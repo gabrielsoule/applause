@@ -254,6 +254,60 @@ TEST_CASE("ParamsExtension registration metadata via get_info", "[params][info]"
     }
 }
 
+TEST_CASE("ParamsExtension bypass parameter", "[params][info][bypass]") {
+    TestPlugin plugin;
+    plugin.params.registerParam(makeConfig("gain", 0.5f));
+    auto* clap_params = clapParams(plugin);
+    clap_param_info_t info{};
+
+    SECTION("is flagged for the host as a stepped switch that defaults to off") {
+        plugin.params.registerParam(ParamConfig{.string_id = "bypass", .is_bypass = true});
+
+        REQUIRE(clap_params->get_info(plugin.clapPlugin(), 1, &info));
+        REQUIRE(info.flags == (CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_BYPASS | CLAP_PARAM_IS_AUTOMATABLE));
+        REQUIRE(info.min_value == 0.0);
+        REQUIRE(info.max_value == 1.0);
+        REQUIRE(info.default_value == 0.0);
+        REQUIRE(plugin.params.getInfo("bypass").bypass);
+
+        REQUIRE(clap_params->get_info(plugin.clapPlugin(), 0, &info));
+        REQUIRE(info.flags == CLAP_PARAM_IS_AUTOMATABLE);
+    }
+
+    SECTION("can name its two states") {
+        auto bypass = choiceConfig("bypass", 0.0f, 0.0f, {"Active", "Bypassed"});
+        bypass.is_bypass = true;
+        plugin.params.registerParam(bypass);
+
+        REQUIRE(clap_params->get_info(plugin.clapPlugin(), 1, &info));
+        REQUIRE(info.flags ==
+                (CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_ENUM | CLAP_PARAM_IS_BYPASS | CLAP_PARAM_IS_AUTOMATABLE));
+    }
+
+    SECTION("must range from 0 to 1 and be visible to the host") {
+        auto wide = rangedConfig("wide", 0.0f, 2.0f, 0.0f);
+        wide.is_bypass = true;
+        REQUIRE_THROWS_AS(plugin.params.registerParam(wide), std::invalid_argument);
+
+        auto internal = makeConfig("internal", 0.0f);
+        internal.is_bypass = true;
+        internal.is_internal = true;
+        REQUIRE_THROWS_AS(plugin.params.registerParam(internal), std::invalid_argument);
+
+        REQUIRE(clap_params->count(plugin.clapPlugin()) == 1);
+    }
+
+    SECTION("is the only one in the plugin") {
+        plugin.params.registerParam(ParamConfig{.string_id = "bypass", .is_bypass = true});
+        REQUIRE_THROWS_AS(plugin.params.registerParam(ParamConfig{.string_id = "other", .is_bypass = true}),
+                          std::invalid_argument);
+
+        REQUIRE(clap_params->count(plugin.clapPlugin()) == 2);
+        plugin.params.registerParam(makeConfig("other", 0.5f));
+        REQUIRE(clap_params->count(plugin.clapPlugin()) == 3);
+    }
+}
+
 TEST_CASE("ParamsExtension internal vs external enumeration", "[params][internal]") {
     TestPlugin plugin;
     plugin.params.registerParam(makeConfig("a", 0.5f));
