@@ -145,7 +145,7 @@ void ParamInfo::endGesture() const noexcept { notifyHost(ParamMessageQueue::END_
 void ParamInfo::notifyHost(ParamMessageQueue::MessageType type, float value) const noexcept {
     // Only parameters the DAW can see have anything to tell it. Skipping the rest also means a queued message for a
     // dynamic parameter never outlives its slot binding, which is what keeps the audio thread off reused entries.
-    if (!registry_->message_queue_ || !isAutomatable()) return;
+    if (!registry_->message_queue_ || !(isAutomatable() || (readOnly && !internal))) return;
     registry_->message_queue_->toAudio().enqueue({type, index_, value});
 
     if (registry_->host_params_ && registry_->host_params_->request_flush) {
@@ -196,9 +196,7 @@ bool ParamsExtension::clap_params_get_info(const clap_plugin_t* plugin, uint32_t
         if (info.isEnumerated()) param_info->flags |= CLAP_PARAM_IS_ENUM;
         if (info.hidden) param_info->flags |= CLAP_PARAM_IS_HIDDEN;
         if (info.bypass) param_info->flags |= CLAP_PARAM_IS_BYPASS;
-
-        // All parameters are automatable by default
-        param_info->flags |= CLAP_PARAM_IS_AUTOMATABLE;
+        param_info->flags |= info.readOnly ? CLAP_PARAM_IS_READONLY : CLAP_PARAM_IS_AUTOMATABLE;
     } else if (param_index < ext->external_param_count_ + ext->slot_count_) {
         // Automation slots follow the static parameters. They stay continuous 0..1 and are never hidden: hosts can't
         // pick up range or flag changes without a restart, and a hidden VST3 parameter can't be automated.
@@ -391,6 +389,7 @@ ParamInfo ParamsExtension::makeInfo(const ParamConfig& config) {
     info.internal = config.is_internal;
     info.hidden = config.is_hidden;
     info.bypass = config.is_bypass;
+    info.readOnly = config.is_read_only;
     info.scaling_ = config.choices.empty() ? config.scaling : ValueScaling::linear();
     info.polyphonic = config.is_polyphonic;
     info.modDestination = config.is_mod_destination;
@@ -459,9 +458,9 @@ void ParamsExtension::registerParam(const ParamConfig& config) {
 
     ParamInfo info = makeInfo(config);
     if (info.bypass) {
-        if (info.internal || info.minValue != 0.0f || info.maxValue != 1.0f)
+        if (info.internal || info.readOnly || info.minValue != 0.0f || info.maxValue != 1.0f)
             throw std::invalid_argument("Bypass parameter '" + config.string_id +
-                                        "' must be visible to the host and range from 0 to 1");
+                                        "' must be visible to the host, writable by it, and range from 0 to 1");
         if (std::ranges::any_of(getAllParameters().subspan(dynamic_count_), &ParamInfo::bypass))
             throw std::invalid_argument("'" + config.string_id + "' can't be a second bypass parameter");
     }
@@ -514,7 +513,7 @@ void ParamsExtension::deactivateDynamicParam(std::string_view string_id) {
 }
 
 bool ParamInfo::isAutomatable() const noexcept {
-    if (index_ >= registry_->dynamic_count_) return !internal;
+    if (index_ >= registry_->dynamic_count_) return !internal && !readOnly;
     return registry_->param_slot_[index_].load(std::memory_order_relaxed) != ParamsExtension::kNone;
 }
 

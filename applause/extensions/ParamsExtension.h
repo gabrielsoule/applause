@@ -44,6 +44,7 @@ struct ParamConfig {
     bool is_bypass = false;      /// Whether parameter is the plugin's bypass switch, which the host may call if the user
                                  /// bypasses the plugin via the host's UI.
                                  /// is_stepped must be true, and range must be 0 to 1. The bypass parameter is unique.
+    bool is_read_only = false;   /// Whether the host is barred from changing or automating the parameter.
     bool is_polyphonic = false;  /// Whether parameter can/should be polyphonically modulated by a modulation system.
                                  ///   for example: osc tuning in a synth would be poly, but master out gain might not
     bool is_mod_destination = true;  /// Whether a modulation system (e.g. ModMatrix) may target this parameter.
@@ -155,6 +156,12 @@ public:
      * reporting the same latency and let its tail ring out.
      */
     bool bypass = false;
+
+    /**
+     * If true, the host shows the parameter but can't change or automate it. This is for a value the plugin reports,
+     * such as a meter: the plugin sets it with setValueNotifyingHost(), which still tells the host.
+     */
+    bool readOnly = false;
 
     /**
      * If true, the parameter represents discrete integer values only.
@@ -280,8 +287,8 @@ public:
     }
 
     /**
-     * Whether the DAW can automate this parameter: true for static parameters that aren't internal, and for dynamic
-     * parameters while they hold an automation slot. Main thread only.
+     * Whether the DAW can automate this parameter: true for static parameters that aren't internal or read-only, and
+     * for dynamic parameters while they hold an automation slot. Main thread only.
      */
     [[nodiscard]] bool isAutomatable() const noexcept;
 

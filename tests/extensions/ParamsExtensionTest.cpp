@@ -308,6 +308,43 @@ TEST_CASE("ParamsExtension bypass parameter", "[params][info][bypass]") {
     }
 }
 
+TEST_CASE("ParamsExtension read-only parameter", "[params][info][readonly]") {
+    FakeHost fake;
+    TestPlugin plugin(&fake.host);
+    auto meter = makeConfig("meter", 0.0f);
+    meter.is_read_only = true;
+    plugin.params.registerParam(meter);
+    const ParamInfo& info = plugin.params.getInfo("meter");
+
+    SECTION("is flagged read-only instead of automatable") {
+        clap_param_info_t clap_info{};
+        REQUIRE(clapParams(plugin)->get_info(plugin.clapPlugin(), 0, &clap_info));
+        REQUIRE(clap_info.flags == CLAP_PARAM_IS_READONLY);
+        REQUIRE(info.readOnly);
+        REQUIRE_FALSE(info.isAutomatable());
+    }
+
+    SECTION("still tells the host when the plugin changes it") {
+        ParamMessageQueue queue;
+        plugin.params.setMessageQueue(&queue);
+        REQUIRE(plugin.clapPlugin()->init(plugin.clapPlugin()));
+
+        info.setValueNotifyingHost(0.25f);
+        REQUIRE(fake.flush_count == 1);
+
+        OutList out;
+        plugin.params.processEvents(nullptr, &out.out);
+        REQUIRE(out.values.size() == 1);
+        REQUIRE(out.values[0].param_id == info.clapId);
+        REQUIRE(out.values[0].value == Approx(0.25));
+    }
+
+    SECTION("can't also be the bypass parameter") {
+        const ParamConfig both{.string_id = "both", .is_bypass = true, .is_read_only = true};
+        REQUIRE_THROWS_AS(plugin.params.registerParam(both), std::invalid_argument);
+    }
+}
+
 TEST_CASE("ParamsExtension internal vs external enumeration", "[params][internal]") {
     TestPlugin plugin;
     plugin.params.registerParam(makeConfig("a", 0.5f));
