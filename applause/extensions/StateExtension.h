@@ -17,6 +17,7 @@ namespace applause {
  *
  * To use: register the extension during plugin construction, call setSaveCallback() and setLoadCallback() with
  * lambdas that read/write your state into the provided JSON, and return true on success so the host commits the data.
+ * When the user changes state (via some method that is NOT a parameter), call markDirty() to inform the host.
  */
 class StateExtension : public IExtension {
 public:
@@ -27,6 +28,9 @@ private:
     mutable clap_plugin_state_t clap_struct_{};
     SaveCallback save_callback_;
     LoadCallback load_callback_;
+    const clap_host_state_t* host_state_ = nullptr;
+
+    void onHostReady() noexcept override;
 
     static bool clap_state_save(const clap_plugin_t* plugin, const clap_ostream_t* stream) noexcept;
     static bool clap_state_load(const clap_plugin_t* plugin, const clap_istream_t* stream) noexcept;
@@ -53,5 +57,12 @@ public:
     void setLoadCallback(LoadCallback callback) { load_callback_ = callback; }
 
     bool isConfigured() const { return save_callback_ && load_callback_; }
+
+    /**
+     * @brief Tells the host that the saved state has changed, so the project has unsaved changes.
+     * Parameter changes already imply this. Call it when the user edits other saved state (a loaded sample, a
+     * reordered chain), not from the load callback. [main-thread]
+     */
+    void markDirty() noexcept;
 };
 }  // namespace applause

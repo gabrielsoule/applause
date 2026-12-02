@@ -10,6 +10,14 @@ StateExtension::StateExtension() {
     clap_struct_.load = clap_state_load;
 }
 
+void StateExtension::onHostReady() noexcept {
+    host_state_ = host_ ? static_cast<const clap_host_state_t*>(host_->get_extension(host_, CLAP_EXT_STATE)) : nullptr;
+}
+
+void StateExtension::markDirty() noexcept {
+    if (host_state_ && host_state_->mark_dirty) host_state_->mark_dirty(host_);
+}
+
 bool StateExtension::clap_state_save(const clap_plugin_t* plugin, const clap_ostream_t* stream) noexcept {
     auto* ext = PluginBase::findExtension<StateExtension>(plugin);
     if (!ext || !ext->save_callback_) return false;
